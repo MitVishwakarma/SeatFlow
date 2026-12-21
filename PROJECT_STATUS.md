@@ -1,6 +1,6 @@
 # SeatFlow development status
 
-Repository setup is underway. The development phases below are planned. No application build, load test or production deployment has been verified.
+Repository setup is complete. The development phases below are planned. No application build, load test or production deployment has been verified.
 
 | Phase | Scope | Evidence needed for completion |
 | --- | --- | --- |
@@ -13,4 +13,4 @@ Repository setup is underway. The development phases below are planned. No appli
 
 ## Repository setup
 
-The public repository includes project instructions and exclusions for local secrets. Verify the documentation workflow in GitHub Actions. Extend it with application tests and deployment jobs as the services become available.
+The public repository includes project instructions and exclusions for local secrets. On 21 December 2026, [GitHub Actions run 1](https://github.com/MitVishwakarma/SeatFlow/actions/runs/50858071456) passed the documentation checks and published both pages. The [overview](https://mitvishwakarma.github.io/SeatFlow/) and its tracker link were verified live. Application tests and hosting will follow as the services become available.
