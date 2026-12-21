@@ -1,0 +1,61 @@
+name: Test and publish documentation
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the two public pages
+        run: |
+          python -m pip install Markdown==3.8.2
+          python - <<'PY'
+          from pathlib import Path
+          from markdown import markdown
+          site = Path('site')
+          site.mkdir()
+          for source, target in [('README', 'index'), ('PROJECT_STATUS', 'status')]:
+              text = Path(source + '.md').read_text(encoding='utf-8')
+              body = markdown(text.replace('](PROJECT_STATUS.md)', '](status.html)'), extensions=['tables'])
+              page = f'''<!doctype html><html lang="en"><meta charset="utf-8">
+              <meta name="viewport" content="width=device-width,initial-scale=1">
+              <title>SeatFlow | {target}</title>
+              <style>body{{max-width:52rem;margin:4em auto;padding:0 5%;font:17px/1.65 system-ui;color:#162941}}a{{color:#00675c}}table{{display:block;overflow:auto;border-collapse:collapse}}td,th{{text-align:left;padding:.7em;border-bottom:1px solid #ccd8dc}}th{{background:#edf6f5}}</style>
+              <nav><a href="index.html">Overview</a> · <a href="status.html">Development status</a> · <a href="https://github.com/MitVishwakarma/SeatFlow">GitHub</a></nav><main>{body}</main></html>'''
+              (site / (target + '.html')).write_text(page, encoding='utf-8')
+          PY
+      - name: Test headings, milestones and local links
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          site = Path('site')
+          for page in ('index.html', 'status.html'):
+              html = (site / page).read_text()
+              assert html.count('<h1>') == 1 and 'SeatFlow' in html, page
+              for href in re.findall(r'href="([^"]+)"', html):
+                  if not href.startswith('https://'):
+                      assert (site / href).is_file(), href
+          assert (site / 'status.html').read_text().count('<tr>') >= 7
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: site
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency: github-pages
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4
