@@ -1,0 +1,182 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ReservationState {
+  HELD
+  CONVERTED
+  EXPIRED
+  CANCELLED
+}
+
+enum BookingState {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentState {
+  CREATED
+  CAPTURED
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id String @id @default(uuid())
+  email String @unique
+  name String
+  passwordHash String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  reservations Reservation[]
+}
+
+model Movie {
+  id String @id @default(uuid())
+  title String
+  synopsis String
+  language String
+  genre String
+  minutes Int
+  certificate String
+  releasedOn DateTime @db.Date
+  showtimes Showtime[]
+  @@index([title])
+}
+
+model Theatre {
+  id String @id @default(uuid())
+  name String
+  city String
+  address String
+  timeZone String @default("Asia/Kolkata")
+  screens Screen[]
+  @@unique([city, name])
+}
+
+model Screen {
+  id String @id @default(uuid())
+  theatreId String
+  name String
+  theatre Theatre @relation(fields: [theatreId], references: [id])
+  seats Seat[]
+  shows Showtime[]
+  @@unique([theatreId, name])
+}
+
+model Seat {
+  id String @id @default(uuid())
+  screenId String
+  row String
+  number Int
+  category String
+  screen Screen @relation(fields: [screenId], references: [id])
+  inventory ShowSeat[]
+  @@unique([screenId, row, number])
+  @@unique([id, screenId])
+}
+
+model Showtime {
+  id String @id @default(uuid())
+  screenId String
+  movieId String
+  startsAt DateTime @db.Timestamptz(3)
+  endsAt DateTime @db.Timestamptz(3)
+  screen Screen @relation(fields: [screenId], references: [id])
+  movie Movie @relation(fields: [movieId], references: [id])
+  inventory ShowSeat[]
+  reservations Reservation[]
+  @@unique([id, screenId])
+  @@index([movieId, startsAt])
+  @@index([screenId, startsAt])
+}
+
+model ShowSeat {
+  showId String
+  seatId String
+  screenId String
+  pricePaise Int
+  show Showtime @relation(fields: [showId, screenId], references: [id, screenId])
+  seat Seat @relation(fields: [seatId, screenId], references: [id, screenId])
+  claims Claim[]
+  @@id([showId, seatId])
+  @@index([seatId, screenId])
+}
+
+model Reservation {
+  id String @id @default(uuid())
+  userId String
+  showId String
+  state ReservationState @default(HELD)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime @db.Timestamptz(3)
+  user User @relation(fields: [userId], references: [id])
+  show Showtime @relation(fields: [showId], references: [id])
+  claims Claim[]
+  booking Booking?
+  @@unique([id, showId])
+  @@index([userId, createdAt])
+  @@index([state, expiresAt])
+  @@index([showId])
+}
+
+// PostgreSQL enforces a single unreleased claim per seat and show.
+model Claim {
+  reservationId String
+  showId String
+  seatId String
+  pricePaise Int
+  releasedAt DateTime? @db.Timestamptz(3)
+  reservation Reservation @relation(fields: [reservationId, showId], references: [id, showId])
+  inventory ShowSeat @relation(fields: [showId, seatId], references: [showId, seatId])
+  ticket Ticket?
+  @@id([reservationId, showId, seatId])
+  @@index([showId, seatId])
+}
+
+model Booking {
+  id String @id @default(uuid())
+  reservationId String @unique
+  state BookingState @default(PENDING)
+  totalPaise Int
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  reservation Reservation @relation(fields: [reservationId], references: [id])
+  payments Payment[]
+  tickets Ticket[]
+  @@unique([id, reservationId])
+}
+
+model Payment {
+  id String @id @default(uuid())
+  bookingId String
+  provider String
+  providerRef String
+  idempotencyKey String @unique
+  amountPaise Int
+  state PaymentState @default(CREATED)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  booking Booking @relation(fields: [bookingId], references: [id])
+  @@unique([provider, providerRef])
+  @@index([bookingId, state])
+}
+
+model Ticket {
+  id String @id @default(uuid())
+  bookingId String
+  reservationId String
+  showId String
+  seatId String
+  code String @unique
+  issuedAt DateTime @default(now()) @db.Timestamptz(3)
+  voidedAt DateTime? @db.Timestamptz(3)
+  booking Booking @relation(fields: [bookingId, reservationId], references: [id, reservationId])
+  claim Claim @relation(fields: [reservationId, showId, seatId], references: [reservationId, showId, seatId])
+  @@unique([reservationId, showId, seatId])
+  @@index([bookingId])
+}
