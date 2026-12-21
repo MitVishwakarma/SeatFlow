@@ -1,0 +1,52 @@
+name: Foundation
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Configure and install
+        run: |
+          npm run env:init
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm run infra
+      - name: Validate schema and replay seeds
+        run: |
+          npx prisma validate
+          npm run db:setup
+          npm run seed
+          npx prisma migrate status
+      - name: Build client and server
+        run: npm run build
+      - name: Run the application and exercise SQL, HTTP and Chromium
+        run: |
+          npx playwright install chromium --only-shell
+          node apps/api/dist/server.js &
+          npx vite apps/web &
+          curl --retry 20 --retry-delay 1 --retry-all-errors -fsS http://127.0.0.1:4000/health/ready
+          curl --retry 20 --retry-delay 1 --retry-all-errors -fsS http://localhost:5173/
+          NODE_ENV=test npm test
+          docker compose stop redis
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4000/health/ready)" = 503
+          curl -fsS http://127.0.0.1:4000/health/live
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: foundation-report
+          path: |
+            screenshots/*.png
+            package-lock.json
+      - name: Stop disposable services
+        if: always()
+        run: docker compose down
