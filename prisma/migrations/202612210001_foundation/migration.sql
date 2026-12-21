@@ -29,7 +29,7 @@ CREATE TABLE "Theatre" (
   "name" TEXT NOT NULL,
   "city" TEXT NOT NULL,
   "address" TEXT NOT NULL,
-  "timeZone" TEXT NOT NULL,
+  "timeZone" TEXT NOT NULL DEFAULT 'Asia/Kolkata',
   UNIQUE ("city", "name")
 );
 
