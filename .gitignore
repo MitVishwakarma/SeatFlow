@@ -1,0 +1,30 @@
+# Local secrets and service credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+.npmrc
+credentials*.json
+service-account*.json
+
+# Dependencies, build output and test reports
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+*.log
+.vercel/
+_site/
+
+# Local data and editor settings
+*.dump
+*.sqlite*
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
